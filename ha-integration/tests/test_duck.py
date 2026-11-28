@@ -145,6 +145,30 @@ async def test_the_area_gets_quiet_while_the_satellite_listens(
     assert len(calls) == 2
 
 
+async def test_the_speakers_own_music_through_another_player_is_left_alone(
+    hass: HomeAssistant, ducker: MediaDucker
+) -> None:
+    """Music Assistant plays on the station through its own player; the station quiets itself."""
+    register_players(hass)
+    song: dict[str, Any] = {"media_title": "Потолок ледяной", "media_artist": "Мозаика"}
+    place(hass, "media_player.station", "Гостиная", device="station")
+    place(hass, "media_player.station_ma", "Гостиная", device="station_ma")
+    place(hass, "media_player.tv", "Гостиная")
+    player(hass, "media_player.station", volume_level=0.4, **song)
+    player(hass, "media_player.station_ma", volume_level=0.4, **song)
+    player(hass, "media_player.tv", volume_level=0.5, media_title="Новости")
+
+    await satellite(hass, "listening")
+    assert [c[1] for c in calls] == ["media_player.tv"]
+    await satellite(hass, "idle")
+
+    calls.clear()  # the station is silent: Music Assistant's player is another speaker's sound
+    player(hass, "media_player.station", "idle", volume_level=0.4)
+    await satellite(hass, "listening")
+    assert sorted(c[1] for c in calls) == ["media_player.station_ma", "media_player.tv"]
+    await satellite(hass, "idle")
+
+
 async def test_players_without_a_volume_are_muted_or_paused(
     hass: HomeAssistant, ducker: MediaDucker
 ) -> None:

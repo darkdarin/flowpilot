@@ -6,7 +6,9 @@ listen; we do the same with Home Assistant's media players. An assist satellite 
 on its pipeline's STT start, right after the wake word, and leaves it when the command is heard
 (``AssistSatelliteEntity``, Home Assistant 2026.11). While it listens, the playing media players of
 its area (except its own device and the excluded ones) get a lower volume; players without a volume
-are muted or paused, as the owner chose.
+are muted or paused, as the owner chose. A smart speaker quiets its own music while it listens, so
+a player of another device that plays the same track as the satellite's own player (Music
+Assistant's player of that speaker) is left alone too: turning it down would quiet it twice.
 
 The players get their volume back as soon as the satellite stops listening, before the command
 runs, so "turn the TV down" counts from the real volume. FlowPilot also waits for that before it
@@ -22,6 +24,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from homeassistant.components.media_player.const import (
+    ATTR_MEDIA_ARTIST,
+    ATTR_MEDIA_TITLE,
     ATTR_MEDIA_VOLUME_LEVEL,
     ATTR_MEDIA_VOLUME_MUTED,
     MediaPlayerEntityFeature,
@@ -37,7 +41,14 @@ from homeassistant.const import (
     SERVICE_VOLUME_MUTE,
     SERVICE_VOLUME_SET,
 )
-from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, callback
+from homeassistant.core import (
+    CALLBACK_TYPE,
+    Event,
+    EventStateChangedData,
+    HomeAssistant,
+    State,
+    callback,
+)
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_call_later
 
@@ -86,6 +97,16 @@ class Session:
     ducking: asyncio.Task[None] | None = None
     restoring: asyncio.Task[None] | None = None
     cancel_timer: CALLBACK_TYPE | None = None
+
+
+def _media(state: State) -> tuple[str, str] | None:
+    """What a player plays, to recognise one sound behind two entities: Music Assistant's
+    player of a smart speaker plays through the speaker's own player, on another device."""
+    title = state.attributes.get(ATTR_MEDIA_TITLE)
+    if not isinstance(title, str) or not title.strip():
+        return None
+    artist = state.attributes.get(ATTR_MEDIA_ARTIST)
+    return title.strip(), artist.strip() if isinstance(artist, str) else ""
 
 
 class MediaDucker:
@@ -163,16 +184,21 @@ class MediaDucker:
             return []
         own_device = satellite.device_id if satellite else None
         excluded = set(self.entry.options.get(CONF_DUCK_EXCLUDE) or [])
-        found = []
+        candidates, own = [], []
         for state in self.hass.states.async_all(MEDIA_PLAYER):
+            entry = entities.async_get(state.entity_id)
+            if own_device and entry is not None and entry.device_id == own_device:
+                own.append(state)
+            elif entry is not None and entity_area(self.hass, entry) == area_id:
+                candidates.append(state)
+        own_media = {m for s in own if s.state in SOUNDING and (m := _media(s))}
+        found = []
+        for state in candidates:
             entity_id = state.entity_id
             if state.state not in SOUNDING or entity_id in excluded or entity_id in self._held:
                 continue
-            entry = entities.async_get(entity_id)
-            if entry is None or entity_area(self.hass, entry) != area_id:
-                continue
-            if own_device and entry.device_id == own_device:
-                continue
+            if _media(state) in own_media:
+                continue  # another entity of the satellite's own speaker: it quiets itself
             found.append(entity_id)
         return found
 
