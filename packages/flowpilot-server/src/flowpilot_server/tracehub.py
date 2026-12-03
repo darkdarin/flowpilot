@@ -14,6 +14,10 @@ Editor socket (``GET /api/editor/ws``), JSON text frames:
 - server → ``{"type": "hello.ok"}``, ``{"type": "subscribed", "graph": ..}``, then trace events
   ``{"type": "trace", "graph", "turn_id", "event", "node", "t_ms", "attrs"}`` where ``t_ms`` is
   milliseconds since the turn started; ``{"type": "deployed", "graph"}`` after a redeploy.
+
+The add-on log keeps a line per notable event of a turn (what a node reports beyond starting,
+ending and its ports, and the turn's end), so a turn can be looked into after the backlog moved
+on.
 """
 
 from __future__ import annotations
@@ -35,7 +39,11 @@ _LOGGER = logging.getLogger(__name__)
 
 EDITOR_WS_PATH = "/api/editor/ws"
 BACKLOG = 1500  # a few turns: a watched turn reports every output too
-QUEUE_SIZE = 1000
+QUEUE_SIZE = 2 * BACKLOG  # the backlog and the live events after it
+# The runtime's own bookkeeping, not logged: every node and port reports these
+QUIET_EVENTS = frozenset(
+    {"turn.start", "node.start", "node.end", "port.first_item", "port.end", "host.call"}
+)
 
 
 class _GraphSink:
@@ -62,6 +70,15 @@ class TraceHub:
         start = self._turn_start.get(event.turn_id, event.t_mono_ns)
         if event.event == "turn.end":
             self._turn_start.pop(event.turn_id, None)
+        if event.event not in QUIET_EVENTS:
+            _LOGGER.info(
+                "%s %s %s%s %s",
+                graph_id,
+                event.turn_id,
+                event.event,
+                f" [{event.node_id}]" if event.node_id else "",
+                " ".join(f"{k}={v}" for k, v in event.attrs.items()),
+            )
         self._send(
             graph_id,
             {
@@ -87,7 +104,7 @@ class TraceHub:
                 queue.put_nowait(msg)
 
     def subscribe(self, graph_id: str, queue: asyncio.Queue[dict[str, Any]]) -> None:
-        for msg in self._backlog.get(graph_id, ()):
+        for msg in recent_turns(list(self._backlog.get(graph_id, ())), queue.maxsize):
             with contextlib.suppress(asyncio.QueueFull):
                 queue.put_nowait(msg)
         self._subscribers.setdefault(graph_id, set()).add(queue)
@@ -106,6 +123,15 @@ class TraceHub:
     def watching(self, graph_id: str) -> bool:
         """Someone has live debug on for this graph."""
         return bool(self._watchers.get(graph_id))
+
+
+def recent_turns(backlog: list[dict[str, Any]], room: int) -> list[dict[str, Any]]:
+    """The newest events that fit in ``room`` (0: any number), from the start of a turn: an
+    editor shown a turn without its end would take it for one still running."""
+    if room > 0 and len(backlog) > room:
+        backlog = backlog[-room:]
+    start = next((i for i, m in enumerate(backlog) if m.get("event") == "turn.start"), None)
+    return backlog[start:] if start is not None else []
 
 
 def _jsonable(attrs: dict[str, Any]) -> dict[str, Any]:
