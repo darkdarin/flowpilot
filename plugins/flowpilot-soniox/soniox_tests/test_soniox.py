@@ -31,7 +31,7 @@ class FakeSoniox:
     def __init__(self) -> None:
         self.stt_config: dict[str, Any] = {}
         self.stt_audio = 0
-        self.stt_script = "endpoint"  # endpoint | early_end | finalize | error
+        self.stt_script = "endpoint"  # endpoint | early_end | wake_word_only | finalize | error
         self.languages: dict[str, str] = {}  # the language of a final token, by its text
         self.tts_configs: list[dict[str, Any]] = []
         self.tts_text: dict[str, str] = {}
@@ -71,7 +71,9 @@ class FakeSoniox:
                     await ws.send_json({"tokens": [self.final("<end>")]})
                 if segment == 3200:  # 100 ms in: a partial result
                     await ws.send_json({"tokens": [{"text": " Алиса", "is_final": False}]})
-                if segment == 6400:
+                if segment == 6400 and self.stt_script == "wake_word_only":
+                    await ws.send_json({"tokens": [self.final(" Алиса", 0)]})
+                elif segment == 6400:
                     await ws.send_json(
                         {"tokens": [self.final(" Алиса", 0), self.final(" включи", 900)]}
                     )
@@ -253,6 +255,20 @@ async def test_an_end_before_any_word_does_not_end_the_command(fake: FakeSoniox)
     node = await started(SonioxStt, {"wake_words": ["Алиса"]})
     assert (await say(node, MemorySessionStore()))[-1] == ("Включи свет", True)
     assert SAID[-1]["ended_by"] == "end" and SAID[-1]["empty_ends"] == 1
+
+
+async def test_no_word_in_time_ends_the_command_empty(fake: FakeSoniox) -> None:
+    """Soniox hears nothing but the wake word: the command ends empty after ``no_speech_s`` of
+    audio instead of running on to the satellite's limit, and the connection is not kept."""
+    fake.stt_script = "wake_word_only"
+    node = await started(SonioxStt, {"wake_words": ["Алиса"], "no_speech_s": 1})
+    store = MemorySessionStore()
+    assert await say(node, store) == [("", True)]
+    assert SAID[-1]["ended_by"] == "no_speech" and SAID[-1]["audio_s"] == 1.0
+    fake.stt_script = "endpoint"
+    node._config["no_speech_s"] = 0  # the test's audio comes faster than Soniox's words
+    assert (await say(node, store))[-1] == ("Включи свет", True)
+    assert fake.connections == 2
 
 
 async def test_a_new_language_opens_a_new_connection(fake: FakeSoniox) -> None:

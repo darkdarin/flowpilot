@@ -7,7 +7,9 @@ node asks Soniox to finalize what it heard (``<fin>``).
 
 Some satellites send audio from before the command, wake word included; with ``wake_words`` set
 the node cuts the wake word (and anything before it) from the text. An endpoint right after the
-wake word alone (or before any word) does not end the command.
+wake word alone (or before any word) does not end the command; with no word at all after
+``no_speech_s`` of audio the node gives up at once and the command is empty, so the satellite
+answers instead of listening on to its own limit. The connection is not kept then.
 
 A dialogue keeps its connection (``keep_connection_s``): the next command of the session goes on
 the same stream, so Soniox hears the dialogue and the connection is ready. Between turns the
@@ -74,6 +76,7 @@ CLOSE_TIMEOUT_S = 1.0  # closing within a turn: a cancelled one must stop soon
 KEEPALIVE_S = 8.0  # Soniox closes a stream after 20 s without a message
 AGENT_TEXT_RECENT_S = 60.0  # an older answer is not what the person replies to
 AGENT_TEXT_MAX_CHARS = 1000  # the end of a long answer: where its question is
+NO_SPEECH_S = 6.0
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -200,6 +203,18 @@ class SonioxStt:
                     "minimum": 3,
                     "maximum": 60,
                     "default": 15,
+                },
+                "no_speech_s": {
+                    "title": "Give up without words, s",
+                    "description": (
+                        "End the command empty when Soniox heard no word in this much audio "
+                        f"(the wake word aside); 0 waits for the longest command. {NO_SPEECH_S:g} "
+                        "when not set."
+                    ),
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 60,
+                    "default": NO_SPEECH_S,
                 },
                 "keep_connection_s": {
                     "title": "Keep the connection, s",
@@ -348,7 +363,10 @@ class SonioxStt:
         try:
             answer = await self._tell_answer(turn, stream)
             limit = int(float(self._config.get("max_utterance_s", 15)) * fmt.sample_rate)
-            sender = asyncio.create_task(recognition.send_audio(stream, audio, fmt, limit))
+            no_speech = int(float(self._config.get("no_speech_s", NO_SPEECH_S)) * fmt.sample_rate)
+            sender = asyncio.create_task(
+                recognition.send_audio(stream, audio, fmt, limit, no_speech)
+            )
             try:
                 ended_by = await recognition.receive(stream.ws, sender)
             finally:
@@ -579,6 +597,8 @@ class _Recognition:
         self._samples = 0
         self._speech_end_ms = 0
         self._empty_ends = 0  # ends of speech Soniox reported before any word
+        self._heard = False  # a word besides the wake word, final or partial
+        self.no_speech = False  # gave up: no word in time
 
     @property
     def text(self) -> str:
@@ -598,8 +618,15 @@ class _Recognition:
         return self._samples * 1000 // fmt.sample_rate
 
     async def send_audio(
-        self, stream: _Stream, audio: InputStream[Any], fmt: AudioFormat, limit: int
+        self,
+        stream: _Stream,
+        audio: InputStream[Any],
+        fmt: AudioFormat,
+        limit: int,
+        no_speech: int = 0,
     ) -> None:
+        """Send the turn's audio, then ask Soniox to finalize; return without that when no word
+        came within ``no_speech`` samples (0: no such limit)."""
         frame = fmt.bytes_per_sample
         rest = b""
         async for chunk in audio:
@@ -612,6 +639,9 @@ class _Recognition:
             if self._samples >= limit:
                 self._turn.trace("soniox.stt.limit", seconds=self._samples / fmt.sample_rate)
                 break
+            if no_speech and not self._heard and self._samples >= no_speech:
+                self.no_speech = True
+                return
         await stream.send({"type": "finalize"})
 
     async def receive(self, ws: aiohttp.ClientWebSocketResponse, sender: asyncio.Task[None]) -> str:
@@ -635,6 +665,8 @@ class _Recognition:
                 )
                 if sender in done and not sender.cancelled() and sender.exception():
                     raise sender.exception()  # type: ignore[misc]
+                if self.no_speech:
+                    return "no_speech"
                 if read not in done:
                     if done:
                         continue  # the audio ended; wait for the final result
@@ -680,6 +712,8 @@ class _Recognition:
                 self._speech_end_ms = self._ms(token, "end_ms")
         if data.get("finished"):
             return "finished"
+        if not self._heard and self._strip(self._final + partial)[0]:
+            self._heard = True
         await self._show_partial(partial)
         return None
 
