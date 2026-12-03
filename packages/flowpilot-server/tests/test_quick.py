@@ -97,6 +97,21 @@ async def test_without_home_assistant_everything_passes_on() -> None:
     assert result.outputs["unhandled"].items == [Utterance("включи свет на кухне", "ru")]
 
 
+async def test_music_search_is_left_to_the_agent() -> None:
+    """Home Assistant takes "включи гирлянду" for music to search for: the node asks it to leave
+    that intent alone, and what it left goes on to the agent."""
+    left = {"response_type": "error", "speech": "", "error_code": "left_to_agent"}
+    host = FakeHa(left)
+    result, _ = await run(None, "включи гирлянду", host=host)
+    assert host.calls[0]["leave_intents"] == ["HassMediaSearchAndPlay"]
+    assert result.outputs["unhandled"].items == [Utterance("включи гирлянду", "ru")]
+    assert len(host.calls) == 1  # understood, just not to be run here: no second try
+
+    host = FakeHa(DONE)
+    await run(None, host=host, config={"agent_intents": []})
+    assert "leave_intents" not in host.calls[0]
+
+
 DONE = {"response_type": "action_done", "speech": "Включила свет", "error_code": None}
 MISSED = {"response_type": "error", "speech": "Не поняла", "error_code": "no_intent_match"}
 

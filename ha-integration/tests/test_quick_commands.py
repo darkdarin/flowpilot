@@ -175,3 +175,31 @@ async def test_a_command_confirmed_with_a_sound_says_what_it_did(hass: HomeAssis
             hass, "what rhymes with orange", None, Context(), agent_id=AGENT_ENTITY
         )
         assert not chat.response.speech["plain"].get("extra_data")  # an answer in words
+
+
+async def test_music_search_is_left_to_the_agent(hass: HomeAssistant) -> None:
+    """Home Assistant takes any "play …" for music to search for (in Russian any "включи …" with
+    a name it does not know, "включи гирлянду"): the quick commands leave that intent to the
+    agent without running it. Guards the recognition-only call (``async_debug_recognize``)."""
+    from homeassistant.components.media_player.const import MediaPlayerEntityFeature
+
+    for domain in ("intent", "media_player"):
+        assert await async_setup_component(hass, domain, {})
+    async for runtime in _runtime({}, GRAPH):
+        await setup_flowpilot(hass, runtime)
+        features = MediaPlayerEntityFeature.SEARCH_MEDIA | MediaPlayerEntityFeature.PLAY_MEDIA
+        hass.states.async_set(
+            "media_player.kitchen_speaker",
+            "idle",
+            {"friendly_name": "Kitchen speaker", "supported_features": features},
+        )
+        async_expose_entity(hass, "conversation", "media_player.kitchen_speaker", True)
+        searched = async_mock_service(hass, "media_player", "search_media")
+
+        result = await async_converse(
+            hass, "play garland on kitchen speaker", None, Context(), agent_id=AGENT_ENTITY
+        )
+        assert result.response.speech["plain"]["speech"] == "echo: play garland on kitchen speaker"
+        assert not searched  # recognized only, never run
+        [quick] = runtime.trace.named("ha.quick")
+        assert quick.attrs["handled"] is False and quick.attrs["code"] == "left_to_agent"

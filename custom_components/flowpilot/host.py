@@ -10,6 +10,7 @@ from typing import Any
 import probatio
 from homeassistant.components import conversation, stt, tts
 from homeassistant.components.conversation import async_converse
+from homeassistant.components.conversation.agent_manager import async_get_agent
 from homeassistant.components.homeassistant.exposed_entities import async_should_expose
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PORT
@@ -158,6 +159,41 @@ async def _nothing_held(satellite_id: str | None) -> None:
     return None
 
 
+async def recognized_intent(
+    hass: HomeAssistant,
+    agent_id: str,
+    text: str,
+    language: str | None,
+    device_id: str | None,
+    satellite_id: str | None,
+) -> str | None:
+    """The built-in intent Home Assistant's own agent would run for ``text``, without running
+    it; None for another agent, a sentence of the household's own (custom sentences, sentence
+    triggers) or no full match. Uses the recognition Home Assistant's Assist debug tool uses
+    (``async_debug_recognize``; tests/test_quick_commands.py guards it)."""
+    agent = async_get_agent(hass, agent_id)
+    recognize = getattr(agent, "async_debug_recognize", None)
+    if recognize is None:
+        return None
+    found = await recognize(
+        conversation.ConversationInput(
+            text=text,
+            context=Context(),
+            conversation_id=None,
+            device_id=device_id,
+            satellite_id=satellite_id,
+            language=language or hass.config.language,
+            agent_id=agent_id,
+        )
+    )
+    if not isinstance(found, dict) or not found.get("match"):
+        return None
+    if found.get("source") in ("custom", "trigger"):
+        return None
+    name = (found.get("intent") or {}).get("name")
+    return str(name) if name else None
+
+
 def build_host_ops(
     hass: HomeAssistant,
     entry: ConfigEntry[FlowPilotClient],
@@ -187,6 +223,31 @@ def build_host_ops(
             except TimeoutError:
                 user_input = None
 
+        language = args.get("language") or (user_input.language if user_input else None)
+        device_id = args.get("device_id") or (user_input.device_id if user_input else None)
+        satellite_id = args.get("satellite_id") or (user_input.satellite_id if user_input else None)
+        leave = {str(i) for i in args.get("leave_intents") or []}
+        if (
+            leave
+            and (
+                left := await recognized_intent(
+                    hass, agent_id, str(args["text"]), language, device_id, satellite_id
+                )
+            )
+            in leave
+        ):
+            # understood, but left to the agent: nothing is done here
+            return {
+                "targets_in_area": False,
+                "targets": [],
+                "speech": "",
+                "continue_conversation": False,
+                "conversation_id": None,
+                "response_type": "error",
+                "intent": left,
+                "error_code": "left_to_agent",
+            }
+
         outer_id = args.get("conversation_id") or (
             user_input.conversation_id if user_input else None
         )
@@ -196,15 +257,12 @@ def build_host_ops(
             text=str(args["text"]),
             conversation_id=inner_id,
             context=user_input.context if user_input else Context(),
-            language=args.get("language") or (user_input.language if user_input else None),
+            language=language,
             agent_id=agent_id,
-            device_id=args.get("device_id") or (user_input.device_id if user_input else None),
-            satellite_id=args.get("satellite_id")
-            or (user_input.satellite_id if user_input else None),
+            device_id=device_id,
+            satellite_id=satellite_id,
         )
         speech = result.response.speech.get("plain", {}).get("speech", "")
-        satellite_id = args.get("satellite_id") or (user_input.satellite_id if user_input else None)
-        device_id = args.get("device_id") or (user_input.device_id if user_input else None)
         return {
             # every device the command touched is in the speaker's room: Home Assistant's own
             # pipeline confirms such commands with a sound instead of words

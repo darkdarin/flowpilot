@@ -117,6 +117,10 @@ def cleaned(text: str, language: str | None, extra: list[str]) -> str:
 
 
 BUILT_IN_AGENT = "conversation.home_assistant"
+# Intents left to the agent by default: "<play> {search_query}" takes any "включи …" whose name
+# Home Assistant does not know ("включи гирлянду") for music to search for; the agent tells a
+# device from a song and starts music its own way
+AGENT_INTENTS = ["HassMediaSearchAndPlay"]
 UTTERANCE = "text.utterance/1"
 
 
@@ -194,6 +198,18 @@ class HaQuickCommands:
                     },
                     "default": "area",
                 },
+                "agent_intents": {
+                    "title": "Leave to the agent",
+                    "description": (
+                        "Home Assistant's intents this node does not run: a phrase it takes for "
+                        "one of them goes on to the agent as not understood (Home Assistant's "
+                        f"own agent only). {', '.join(AGENT_INTENTS)} when not set: it takes any "
+                        "'play …' or 'turn on …' with an unknown name for music to search for."
+                    ),
+                    "type": "array",
+                    "items": {"type": "string", "minLength": 1},
+                    "default": AGENT_INTENTS,
+                },
                 "retry_cleaned": {
                     "title": "Second try without extra words",
                     "description": (
@@ -232,6 +248,7 @@ class HaQuickCommands:
         self._retry = True
         self._acknowledge = "area"
         self._extra: list[str] = []
+        self._agent_intents: list[str] = list(AGENT_INTENTS)
         self._commands: QuickCommands | None = None
         self._skills: Skills | None = None
 
@@ -241,6 +258,8 @@ class HaQuickCommands:
         self._retry = bool(ctx.config.get("retry_cleaned", True))
         self._acknowledge = str(ctx.config.get("acknowledge", "area"))
         self._extra = [str(w) for w in ctx.config.get("extra_words") or []]
+        intents = ctx.config.get("agent_intents")
+        self._agent_intents = [str(i) for i in (AGENT_INTENTS if intents is None else intents)]
         self._names: tuple[float, list[str]] | None = None
         self._commands = getattr(ctx, "commands", None)
         self._skills = getattr(ctx, "skills", None)
@@ -398,6 +417,8 @@ class HaQuickCommands:
             "device_id": ctx.device.device_id if ctx.device else None,
             "satellite_id": ctx.device.satellite_id if ctx.device else None,
         }
+        if self._agent_intents:
+            args["leave_intents"] = self._agent_intents
         started = time.monotonic()
         learned = self._learned(said.text, args["language"])
         if learned is not None:
