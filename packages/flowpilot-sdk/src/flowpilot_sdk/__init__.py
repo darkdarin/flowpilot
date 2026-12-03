@@ -58,7 +58,7 @@ from .types import (
 )
 from .voices import Voices
 
-__version__ = "0.1.48"
+__version__ = "0.1.49"
 
 __all__ = [
     "ANY",

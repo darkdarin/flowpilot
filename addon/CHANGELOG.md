@@ -4,6 +4,33 @@ The app (**FlowPilot**: the runtime and the graph editor) and the integration (*
 Assist**) are released together with one version, so Home Assistant offers to update both. Each
 version says what changed in each of them: a part that says "No changes" does not need updating.
 
+## 0.1.49
+
+Update both: the app and the integration together stop "turn on …" from starting music.
+
+### App
+
+- **"Turn on the garland" no longer plays a song.** Home Assistant takes any "включи …" whose
+  name it does not know for music to search for, and started a song with that name. Quick
+  commands now leave music search to the agent, which tells a device from a song and starts music
+  that goes on with similar tracks. The list of intents left to the agent is a new setting of
+  the quick commands node, **Leave to the agent**; clear it if no agent follows the node. Needs
+  the integration of this version.
+- **Soniox gives up on silence.** A command with no word in its first 6 seconds of audio now ends
+  at once, so the speaker answers instead of listening on in silence; the time is the new
+  setting **Give up without words**. After such a command the next one opens a new connection.
+- **Debug shows the last turns whole.** A newly opened editor lost the newest events of the
+  backlog, so the last turn looked as if it were still running. The app's log now also keeps a
+  line for each notable step of a turn (what speech-to-text heard, the tools the agent called,
+  how the turn ended), to look into a turn later.
+
+### Integration
+
+- **Music search is left to the agent** when the quick commands ask for it: Home Assistant only
+  recognizes the phrase, nothing is played.
+- **A speaker's own music is no longer quieted** through its Music Assistant player while the
+  speaker listens.
+
 ## 0.1.48
 
 Update both: the app connects MCP servers, the integration brings their sign-in back to it.

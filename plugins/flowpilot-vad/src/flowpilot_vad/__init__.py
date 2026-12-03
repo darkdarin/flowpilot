@@ -7,7 +7,7 @@ from flowpilot_sdk import Node
 from .node import VadSegmenter
 from .segmenter import CommandSegmenter, EnergyDetector, FrameBuffer, MicroDetector, Outcome
 
-__version__ = "0.1.48"
+__version__ = "0.1.49"
 
 
 def nodes() -> list[type[Node]]:
