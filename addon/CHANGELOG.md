@@ -4,6 +4,24 @@ The app (**FlowPilot**: the runtime and the graph editor) and the integration (*
 Assist**) are released together with one version, so Home Assistant offers to update both. Each
 version says what changed in each of them: a part that says "No changes" does not need updating.
 
+## 0.1.50
+
+FlowPilot now needs Home Assistant 2026.11 or newer and is checked on Home Assistant 2026.12.
+Nothing changes in how it works: update when convenient.
+
+### App
+
+- **Home Assistant 2026.11 or newer.** FlowPilot supports the current and the previous Home
+  Assistant release, now 2026.12 and 2026.11. On 2026.10 Home Assistant no longer offers this
+  update; update Home Assistant first.
+
+### Integration
+
+- **Checked on Home Assistant 2026.12.** Voice turns, the agent and the graph's speech work on
+  2026.12 as on 2026.11; the integration's tests now run on 2026.12.
+- **Home Assistant 2026.11 or newer.** The integration is installed from the Marketplace; the
+  HACS route for 2026.10 is gone from the instructions.
+
 ## 0.1.49
 
 Update both: the app and the integration together stop "turn on …" from starting music.
