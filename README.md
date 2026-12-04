@@ -11,7 +11,7 @@
 [![CI](https://github.com/darkdarin/flowpilot/actions/workflows/ci.yml/badge.svg)](https://github.com/darkdarin/flowpilot/actions/workflows/ci.yml)
 [![Release build](https://github.com/darkdarin/flowpilot/actions/workflows/release.yml/badge.svg)](https://github.com/darkdarin/flowpilot/actions/workflows/release.yml)
 [![HACS](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/)
-[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.10%2B-18BCF2?logo=homeassistant&logoColor=white)](https://www.home-assistant.io/)
+[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.11%2B-18BCF2?logo=homeassistant&logoColor=white)](https://www.home-assistant.io/)
 ![aarch64](https://img.shields.io/badge/aarch64-yes-green.svg)
 ![amd64](https://img.shields.io/badge/amd64-yes-green.svg)
 [![License](https://img.shields.io/github/license/darkdarin/flowpilot)](LICENSE)
@@ -62,7 +62,7 @@ join branches, and watch every turn flow through the graph live.
 
 ## What you need
 
-- Home Assistant OS or Supervised, **2026.10 or newer** (the app runs on aarch64 and amd64, for
+- Home Assistant OS or Supervised, **2026.11 or newer** (the app runs on aarch64 and amd64, for
   example a Raspberry Pi 5).
 - For voice: a satellite and a speech-to-text service: a Home Assistant STT entity (cloud,
   Whisper and so on), a Wyoming service FlowPilot can reach, or Soniox or Deepgram with an API key.
@@ -88,10 +88,8 @@ integration have different names, so their updates are easy to tell apart.
 
 [![Open in the Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=darkdarin&repository=flowpilot&category=integration)
 
-1. Press the button. By hand on Home Assistant 2026.11 and newer: **Settings → Marketplace → Add
-   from link**, enter `darkdarin/flowpilot` (type **Integration** if asked). On 2026.10: **HACS →
-   ⋮ → Custom repositories**, add `https://github.com/darkdarin/flowpilot` with type
-   **Integration**.
+1. Press the button. By hand: **Settings → Marketplace → Add from link**, enter
+   `darkdarin/flowpilot` (type **Integration** if asked).
 2. Install **FlowPilot Assist** and **restart Home Assistant**.
 3. **Settings → Devices & services** shows the discovered **FlowPilot Assist** (the app announces
    itself). Press **Add** and confirm: no address or token needed. **Add integration → FlowPilot

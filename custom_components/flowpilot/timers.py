@@ -62,10 +62,8 @@ def timer_devices(hass: HomeAssistant) -> dict[str, str]:
     areas = ar.async_get(hass)
     registry = dr.async_get(hass)
     found: dict[str, str] = {}
-    # Home Assistant 2026.11 iterates the registry as device entries, 2026.10 as their ids
-    for item in list(registry.devices):
-        device = item if isinstance(item, dr.DeviceEntry) else registry.async_get(item)
-        if device is None or device.disabled:
+    for device in list(registry.devices):
+        if device.disabled:
             continue
         if not async_device_supports_timers(hass, device.id):
             continue

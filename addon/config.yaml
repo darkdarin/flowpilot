@@ -10,7 +10,7 @@ image: ghcr.io/darkdarin/flowpilot
 arch:
   - aarch64
   - amd64
-homeassistant: "2026.10.0"
+homeassistant: "2026.11.0"
 init: false
 startup: services
 ingress: true
