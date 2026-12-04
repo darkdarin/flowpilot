@@ -5,8 +5,8 @@ of a pipeline run, so a context variable set by the STT entity is visible to the
 entity of that run and to nothing else. Text-to-speech is synthesized in a task the pipeline
 starts after (or, streaming, while) the agent answers, which copies that context: a variable set by
 the conversation entity is visible to our text-to-speech entity of the same run. This relies on
-Home Assistant internals; it is verified for 2026.10 and 2026.11 and must be re-checked for every
-new release (tests/test_tts.py).
+Home Assistant internals; it is verified for 2026.10, 2026.11 and 2026.12 and must be re-checked
+for every new release (tests/test_tts.py).
 """
 
 from __future__ import annotations

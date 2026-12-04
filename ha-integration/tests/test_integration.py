@@ -26,7 +26,7 @@ from homeassistant.components.conversation import ConversationResult, async_conv
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.helpers import intent
 from homeassistant.setup import async_setup_component
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.flowpilot.client import HostRequest
 

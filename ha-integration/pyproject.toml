@@ -10,12 +10,14 @@ package = false
 
 [dependency-groups]
 dev = [
-    # Pinned to one Home Assistant release: 0.13.375 == homeassistant 2026.10.4.
-    "pytest-homeassistant-custom-component==0.13.375",
-    # Requirements of the components the tests set up (from their 2026.10.4 manifests).
+    # Pinned to one Home Assistant release: Home Assistant's own test harness, released with it
+    # (pins homeassistant==2026.12.0).
+    "pytest-homeassistant==2026.12.0",
+    # Requirements of the components the tests set up (from their 2026.12.0 manifests).
+    "aiohasupervisor==0.11.0",
     "gazetteer-matcher==1.1.0",
-    "hassil==3.12.1",
-    "home-assistant-intents==2026.10.6",
+    "hassil==3.13.1",
+    "home-assistant-intents==2026.12.1",
     "pymicro-vad==1.0.1",
     "pyspeex-noise==1.0.2",
     "mutagen==1.48.1",
@@ -38,6 +40,8 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 pythonpath = [".", ".."]  # ".." holds custom_components/
+# Home Assistant aliases httpx to httpx2 on import; the respx plugin would import httpx first.
+addopts = "-p no:respx"
 
 [tool.mypy]
 python_version = "3.14"
@@ -47,6 +51,6 @@ files = ["../custom_components/flowpilot", "tests"]
 mypy_path = ".."
 
 [[tool.mypy.overrides]]
-module = ["pytest_homeassistant_custom_component.*"]
+module = ["pytest_homeassistant.*"]
 ignore_missing_imports = true
 follow_untyped_imports = true

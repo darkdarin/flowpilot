@@ -35,11 +35,13 @@ It connects Home Assistant to a FlowPilot runtime (WebSocket, ADR-014) and provi
 
 The STT and conversation stages of one pipeline run are linked with a context variable (ADR-012);
 this relies on Home Assistant internals and is verified per release with `scripts/e2e_ha.py`
-(2026.10.4, 2026.11.0b4 and 2026.11.0 so far).
+(2026.10.4, 2026.11.0b4, 2026.11.0 and 2026.12.0 so far).
 
-Supported Home Assistant versions: the current and the previous release (now 2026.11 and 2026.10).
-CI runs the tests against the release pinned in `pyproject.toml`; the other one is checked with the
-e2e script until the test harness for it is published.
+Supported Home Assistant versions: the current and the previous release (now 2026.12 and 2026.11;
+2026.10 still works and is the minimum in `hacs.json`). CI runs the tests against the release pinned
+in `pyproject.toml` with Home Assistant's own test harness, `pytest-homeassistant`, released with each
+Home Assistant version (it replaced `pytest-homeassistant-custom-component`, last released for
+2026.10.4); the other releases are checked with the e2e script.
 
 Set up: with the FlowPilot add-on, Home Assistant discovers the runtime (Supervisor discovery) and
 only asks to confirm; otherwise add the integration with the runtime's URL and token.

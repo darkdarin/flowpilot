@@ -12,7 +12,7 @@ import pytest
 from aiohttp.test_utils import TestServer
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 import custom_components
 from flowpilot_core import GrantPolicy, NodeRegistry, parse_graph, validate_graph
@@ -102,6 +102,13 @@ class Runtime:
 @pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(enable_custom_integrations: None) -> Iterator[None]:
     yield
+
+
+@pytest.fixture
+def hass_config_dir(hass_tmp_config_dir: str) -> str:
+    """A fresh config directory per test: the harness's default, ``tests/testing_config``, does
+    not exist here, and components such as TTS write into it."""
+    return hass_tmp_config_dir
 
 
 async def _runtime(

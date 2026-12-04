@@ -29,7 +29,7 @@ from homeassistant.components.tts.entity import TTSAudioRequest
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_platform
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.flowpilot.tts import VERSION_OPTION, FlowPilotTtsEntity
 

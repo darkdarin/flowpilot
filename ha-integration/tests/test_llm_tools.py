@@ -7,7 +7,7 @@ from typing import Any
 from homeassistant.components.homeassistant.exposed_entities import async_expose_entity
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
-from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
+from pytest_homeassistant.common import MockConfigEntry, async_mock_service
 
 from custom_components.flowpilot.client import HostRequest
 from custom_components.flowpilot.host import build_host_ops
@@ -102,7 +102,7 @@ async def test_conversation_tells_if_the_command_stayed_in_the_speakers_room(
     from homeassistant.helpers import area_registry as ar
     from homeassistant.helpers import device_registry as dr
     from homeassistant.helpers import entity_registry as er
-    from pytest_homeassistant_custom_component.common import MockConfigEntry as Entry
+    from pytest_homeassistant.common import MockConfigEntry as Entry
 
     host = await ops(hass)
     async_mock_service(hass, "light", "turn_on")

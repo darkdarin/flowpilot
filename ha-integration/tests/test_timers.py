@@ -14,7 +14,7 @@ from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import llm
 from homeassistant.setup import async_setup_component
-from pytest_homeassistant_custom_component.common import MockConfigEntry, mock_platform
+from pytest_homeassistant.common import MockConfigEntry, mock_platform
 
 from custom_components.flowpilot.client import HostRequest
 from custom_components.flowpilot.const import CONF_TIMER_DEVICE
